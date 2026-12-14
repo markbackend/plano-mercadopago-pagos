@@ -16,7 +16,7 @@ import uuid
 from decimal import Decimal
 
 from .avisos import Avisador
-from .config import Config
+from .config import MAX_NOMBRE_TIENDA, Config
 from .db import BaseDatos, ahora_iso
 from .mercadopago import ClienteMercadoPago, ErrorMercadoPago, estado_orden_desde_pago
 
@@ -73,7 +73,7 @@ class ServicioPagos:
             ],
             "external_reference": orden_id,
             "back_urls": {"success": c.url_exito, "failure": c.url_fallo, "pending": c.url_pendiente},
-            "statement_descriptor": c.nombre_tienda[:22],
+            "statement_descriptor": c.nombre_tienda[:MAX_NOMBRE_TIENDA],
             "metadata": {"orden_id": orden_id},
         }
         # auto_return lleva al comprador de vuelta a la web solo; Mercado Pago lo rechaza con URLs locales.

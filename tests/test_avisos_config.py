@@ -129,3 +129,36 @@ def test_entero_invalido(monkeypatch):
     monkeypatch.setenv("SMTP_PUERTO", "abc")
     with pytest.raises(ErrorConfiguracion, match="SMTP_PUERTO"):
         Config.desde_entorno(cargar_dotenv=False)
+
+
+# ------------------------------------------------- NOMBRE_TIENDA y MONEDA
+
+def test_nombre_tienda_largo_dice_el_valor_exacto():
+    with pytest.raises(ErrorConfiguracion, match=r"Arreglo: poné NOMBRE_TIENDA=Ferreteria Sa$"):
+        Config(nombre_tienda="Ferreteria San Martin").completar()
+
+
+def test_nombre_tienda_largo_desde_entorno(monkeypatch):
+    monkeypatch.setenv("NOMBRE_TIENDA", "Almacen de Don Jose")
+    with pytest.raises(ErrorConfiguracion, match=r"NOMBRE_TIENDA=Almacen de Do$"):
+        Config.desde_entorno(cargar_dotenv=False)
+
+
+def test_nombre_tienda_de_13_se_acepta_y_va_entero_al_descriptor():
+    assert Config(nombre_tienda="Kiosco Lucia1").completar().nombre_tienda == "Kiosco Lucia1"
+
+
+@pytest.mark.parametrize("escrito,sugerida", [
+    ("pesos", "ARS"), ("$", "ARS"), ("USD", "ARS"), ("reais", "BRL"), ("soles", "PEN"), ("", "ARS"),
+])
+def test_moneda_invalida_dice_cual_poner(escrito, sugerida):
+    if escrito == "":
+        assert Config(moneda=escrito).completar().moneda == "ARS"
+        return
+    with pytest.raises(ErrorConfiguracion, match=rf"Arreglo: poné MONEDA={sugerida}$"):
+        Config(moneda=escrito).completar()
+
+
+@pytest.mark.parametrize("moneda", ["ARS", "BRL", "CLP", "MXN", "COP", "PEN", "UYU", "ars"])
+def test_monedas_de_mercado_pago_se_aceptan(moneda):
+    assert Config(moneda=moneda).completar().moneda == moneda.upper()

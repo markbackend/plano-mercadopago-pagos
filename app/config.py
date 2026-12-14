@@ -15,6 +15,21 @@ log = logging.getLogger("pagos.config")
 
 MODOS_VALIDOS = ("simulador", "sandbox", "produccion")
 
+# Monedas de Mercado Pago, una por país: AR, BR, CL, MX, CO, PE, UY.
+MONEDAS_VALIDAS = ("ARS", "BRL", "CLP", "MXN", "COP", "PEN", "UYU")
+# Lo que la gente suele escribir en vez del código ISO.
+_ALIAS_MONEDA = {
+    "PESOS": "ARS", "PESO": "ARS", "$": "ARS", "AR$": "ARS", "ARG": "ARS", "PESOS ARGENTINOS": "ARS",
+    "REAL": "BRL", "REAIS": "BRL", "R$": "BRL",
+    "PESOS CHILENOS": "CLP", "CLP$": "CLP",
+    "PESOS MEXICANOS": "MXN", "MX$": "MXN",
+    "PESOS COLOMBIANOS": "COP", "COL$": "COP",
+    "SOLES": "PEN", "SOL": "PEN", "S/": "PEN",
+    "PESOS URUGUAYOS": "UYU", "$U": "UYU", "UY$": "UYU",
+}
+# Mercado Pago acepta hasta 13 caracteres en statement_descriptor (resumen de la tarjeta).
+MAX_NOMBRE_TIENDA = 13
+
 
 class ErrorConfiguracion(Exception):
     """La configuración está incompleta o es inconsistente."""
@@ -50,7 +65,7 @@ class Config:
     url_fallo: str = ""
     url_pendiente: str = ""
     moneda: str = "ARS"
-    nombre_tienda: str = "Mi tienda"  # aparece en el resumen de la tarjeta (statement_descriptor)
+    nombre_tienda: str = "Mi tienda"  # resumen de la tarjeta (statement_descriptor, máx. 13)
 
     db_path: str = "datos/pagos.db"
     admin_api_key: str = ""  # si se define, /ordenes exige el encabezado X-API-Key
@@ -85,7 +100,7 @@ class Config:
             url_fallo=e("URL_FALLO") or "",
             url_pendiente=e("URL_PENDIENTE") or "",
             moneda=(e("MONEDA") or "ARS").strip().upper(),
-            nombre_tienda=e("NOMBRE_TIENDA") or "Mi tienda",
+            nombre_tienda=(e("NOMBRE_TIENDA") or "Mi tienda").strip() or "Mi tienda",
             db_path=e("DB_PATH") or "datos/pagos.db",
             admin_api_key=(e("ADMIN_API_KEY") or "").strip(),
             firma_tolerancia_seg=_int("MP_FIRMA_TOLERANCIA_SEG", e("MP_FIRMA_TOLERANCIA_SEG"), 0),
@@ -106,6 +121,17 @@ class Config:
         """Rellena valores derivados y valida. Devuelve self para encadenar."""
         if self.modo not in MODOS_VALIDOS:
             raise ErrorConfiguracion(f"MP_MODO debe ser uno de {MODOS_VALIDOS} (vino {self.modo!r})")
+        self.moneda = (self.moneda or "ARS").strip().upper()
+        if self.moneda not in MONEDAS_VALIDAS:
+            sugerida = _ALIAS_MONEDA.get(self.moneda, "ARS")
+            raise ErrorConfiguracion(
+                f"MONEDA={self.moneda!r} no es una moneda de Mercado Pago {MONEDAS_VALIDAS}. "
+                f"Arreglo: poné MONEDA={sugerida}")
+        if len(self.nombre_tienda) > MAX_NOMBRE_TIENDA:
+            corto = self.nombre_tienda[:MAX_NOMBRE_TIENDA].rstrip()
+            raise ErrorConfiguracion(
+                f"NOMBRE_TIENDA={self.nombre_tienda!r} tiene {len(self.nombre_tienda)} caracteres y Mercado Pago "
+                f"acepta {MAX_NOMBRE_TIENDA} en el resumen de la tarjeta. Arreglo: poné NOMBRE_TIENDA={corto}")
         base = self.base_url_publica.rstrip("/")
         self.base_url_publica = base
         self.url_exito = self.url_exito or f"{base}/pago/resultado?estado=exito"
