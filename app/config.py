@@ -28,7 +28,7 @@ _ALIAS_MONEDA = {
     "PESOS URUGUAYOS": "UYU", "$U": "UYU", "UY$": "UYU",
 }
 # Mercado Pago acepta hasta 13 caracteres en statement_descriptor (resumen de la tarjeta).
-MAX_NOMBRE_TIENDA = 13
+MAX_DESCRIPTOR = 13
 
 
 class ErrorConfiguracion(Exception):
@@ -65,7 +65,11 @@ class Config:
     url_fallo: str = ""
     url_pendiente: str = ""
     moneda: str = "ARS"
-    nombre_tienda: str = "Mi tienda"  # resumen de la tarjeta (statement_descriptor, máx. 13)
+    nombre_tienda: str = "Mi tienda"  # nombre visible (avisos, mails)
+    # Texto del resumen de la tarjeta (statement_descriptor, máx. 13). Vacío = NOMBRE_TIENDA cortado a 13.
+    descriptor_tarjeta: str = ""
+    # Advertencias de configuración (no frenan el arranque); se muestran en el log y en /salud.
+    avisos: list[str] = field(default_factory=list)
 
     db_path: str = "datos/pagos.db"
     admin_api_key: str = ""  # si se define, /ordenes exige el encabezado X-API-Key
@@ -101,6 +105,7 @@ class Config:
             url_pendiente=e("URL_PENDIENTE") or "",
             moneda=(e("MONEDA") or "ARS").strip().upper(),
             nombre_tienda=(e("NOMBRE_TIENDA") or "Mi tienda").strip() or "Mi tienda",
+            descriptor_tarjeta=(e("DESCRIPTOR_TARJETA") or "").strip(),
             db_path=e("DB_PATH") or "datos/pagos.db",
             admin_api_key=(e("ADMIN_API_KEY") or "").strip(),
             firma_tolerancia_seg=_int("MP_FIRMA_TOLERANCIA_SEG", e("MP_FIRMA_TOLERANCIA_SEG"), 0),
@@ -127,11 +132,19 @@ class Config:
             raise ErrorConfiguracion(
                 f"MONEDA={self.moneda!r} no es una moneda de Mercado Pago {MONEDAS_VALIDAS}. "
                 f"Arreglo: poné MONEDA={sugerida}")
-        if len(self.nombre_tienda) > MAX_NOMBRE_TIENDA:
-            corto = self.nombre_tienda[:MAX_NOMBRE_TIENDA].rstrip()
+        self.descriptor_tarjeta = (self.descriptor_tarjeta or "").strip()
+        if len(self.descriptor_tarjeta) > MAX_DESCRIPTOR:
+            corto = self.descriptor_tarjeta[:MAX_DESCRIPTOR].rstrip()
             raise ErrorConfiguracion(
-                f"NOMBRE_TIENDA={self.nombre_tienda!r} tiene {len(self.nombre_tienda)} caracteres y Mercado Pago "
-                f"acepta {MAX_NOMBRE_TIENDA} en el resumen de la tarjeta. Arreglo: poné NOMBRE_TIENDA={corto}")
+                f"DESCRIPTOR_TARJETA={self.descriptor_tarjeta!r} tiene {len(self.descriptor_tarjeta)} caracteres y "
+                f"Mercado Pago acepta {MAX_DESCRIPTOR}. Arreglo: poné DESCRIPTOR_TARJETA={corto}")
+        self.avisos = []
+        if not self.descriptor_tarjeta and len(self.nombre_tienda) > MAX_DESCRIPTOR:
+            self.avisos.append(
+                f"En el resumen de la tarjeta va a salir {self.statement_descriptor!r}. "
+                f"Si querés otro, poné DESCRIPTOR_TARJETA=<hasta {MAX_DESCRIPTOR} letras>")
+        for aviso in self.avisos:
+            log.warning(aviso)
         base = self.base_url_publica.rstrip("/")
         self.base_url_publica = base
         self.url_exito = self.url_exito or f"{base}/pago/resultado?estado=exito"
@@ -157,6 +170,11 @@ class Config:
         if self.smtp_host and not (self.smtp_remitente and self.aviso_email_para):
             raise ErrorConfiguracion("Con SMTP_HOST hay que definir SMTP_REMITENTE y AVISO_EMAIL_PARA")
         return self
+
+    @property
+    def statement_descriptor(self) -> str:
+        """Lo que sale en el resumen de la tarjeta del comprador (máx. 13 caracteres)."""
+        return (self.descriptor_tarjeta or self.nombre_tienda)[:MAX_DESCRIPTOR].rstrip()
 
     @property
     def notification_url(self) -> str:

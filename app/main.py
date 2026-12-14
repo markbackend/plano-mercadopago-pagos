@@ -122,7 +122,10 @@ def crear_app(
 
     @app.get("/salud", tags=["general"], summary="Chequeo de salud")
     def salud():
-        return {"estado": "ok", "modo": config.modo, "base_datos": "ok" if db.ping() else "error"}
+        r = {"estado": "ok", "modo": config.modo, "base_datos": "ok" if db.ping() else "error"}
+        if config.avisos:
+            r["avisos_config"] = config.avisos
+        return r
 
     @app.post("/ordenes", status_code=201, tags=["ordenes"], dependencies=protegido,
               summary="Crear orden y link de pago (Checkout Pro)")

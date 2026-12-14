@@ -1,8 +1,8 @@
 {
   "estado": "listo",
-  "pruebas": "106 pasan, 0 fallan",
+  "pruebas": "109 pasan, 0 fallan",
   "fecha": "14-12-2026",
-  "resumen": "API FastAPI + SQLite que crea órdenes y preferencias de Checkout Pro (link de pago), valida la firma x-signature de los webhooks, consulta el pago a la API, actualiza la orden de forma idempotente, reembolsa y avisa al dueño por webhook o SMTP. Incluye un simulador local de Mercado Pago (checkout falso + notificaciones firmadas), demo.py de 1 minuto y 106 pruebas sin internet. Valida MONEDA (ARS, BRL, CLP, MXN, COP, PEN, UYU) y NOMBRE_TIENDA (máx. 13, límite del statement_descriptor) con el valor exacto a poner.",
+  "resumen": "API FastAPI + SQLite que crea órdenes y preferencias de Checkout Pro (link de pago), valida la firma x-signature de los webhooks, consulta el pago a la API, actualiza la orden de forma idempotente, reembolsa y avisa al dueño por webhook o SMTP. Incluye un simulador local de Mercado Pago (checkout falso + notificaciones firmadas), demo.py de 1 minuto y 109 pruebas sin internet. Valida MONEDA (ARS, BRL, CLP, MXN, COP, PEN, UYU) con el valor exacto a poner. DESCRIPTOR_TARJETA opcional (máx. 13, statement_descriptor); vacío = NOMBRE_TIENDA cortado a 13 con aviso en el log y en /salud.",
   "pendiente": [
     "Probar de punta a punta contra el sandbox real de Mercado Pago con credenciales y cuentas de prueba (no se pudo sin cuenta).",
     "Confirmar en la documentación vigente las tarjetas de prueba y los nombres de los menús del panel antes de pasárselos a un cliente.",

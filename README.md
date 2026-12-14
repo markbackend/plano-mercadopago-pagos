@@ -111,7 +111,8 @@ Variables principales (todas están explicadas en `.env.example`):
 | `MP_WEBHOOK_SECRET` | Clave secreta de Webhooks (obligatoria en producción) |
 | `BASE_URL_PUBLICA` | URL pública de esta API (para `notification_url` y las páginas de vuelta) |
 | `URL_EXITO` / `URL_FALLO` / `URL_PENDIENTE` | A dónde vuelve el comprador (la web del cliente) |
-| `MONEDA`, `NOMBRE_TIENDA` | Moneda de la cuenta (ARS, BRL, CLP, MXN, COP, PEN o UYU) y texto del resumen de tarjeta (máx. 13 caracteres). Si están mal, al arrancar el error dice el valor exacto a poner |
+| `MONEDA` | Moneda de la cuenta: ARS, BRL, CLP, MXN, COP, PEN o UYU (si está mal, el error dice cuál poner) |
+| `NOMBRE_TIENDA`, `DESCRIPTOR_TARJETA` | Nombre de la tienda (avisos) y, opcional, texto del resumen de tarjeta (máx. 13; vacío = el nombre cortado a 13, con aviso en el log y en `/salud`) |
 | `ADMIN_API_KEY` | Protege `/ordenes` |
 | `AVISO_WEBHOOK_URL`, `SMTP_*`, `AVISO_EMAIL_PARA` | Avisos al dueño |
 
@@ -146,7 +147,7 @@ cliente, configurar el webhook de modo producción (tiene su propia clave secret
 .venv/Scripts/python.exe -m pytest
 ```
 
-106 pruebas, sin internet ni claves: Mercado Pago se reemplaza por el simulador (que es un transporte `httpx`
+109 pruebas, sin internet ni claves: Mercado Pago se reemplaza por el simulador (que es un transporte `httpx`
 falso) o por transportes `httpx.MockTransport` que devuelven errores a pedido. Cubren firma, idempotencia,
 concurrencia, errores de la API, montos, reembolsos, avisos (webhook y SMTP falsos) y configuración.
 

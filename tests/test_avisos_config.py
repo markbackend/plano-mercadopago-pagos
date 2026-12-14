@@ -131,21 +131,57 @@ def test_entero_invalido(monkeypatch):
         Config.desde_entorno(cargar_dotenv=False)
 
 
-# ------------------------------------------------- NOMBRE_TIENDA y MONEDA
+# ------------------------------------------- NOMBRE_TIENDA, DESCRIPTOR_TARJETA y MONEDA
 
-def test_nombre_tienda_largo_dice_el_valor_exacto():
-    with pytest.raises(ErrorConfiguracion, match=r"Arreglo: poné NOMBRE_TIENDA=Ferreteria Sa$"):
-        Config(nombre_tienda="Ferreteria San Martin").completar()
+def test_nombre_tienda_largo_no_frena_y_avisa_lo_que_va_a_salir(tmp_path, caplog):
+    with caplog.at_level("WARNING", logger="pagos.config"):
+        c = cfg(tmp_path, nombre_tienda="GLICINAS VIVERO")
+    aviso = ("En el resumen de la tarjeta va a salir 'GLICINAS VIVE'. "
+             "Si querés otro, poné DESCRIPTOR_TARJETA=<hasta 13 letras>")
+    assert c.nombre_tienda == "GLICINAS VIVERO" and c.statement_descriptor == "GLICINAS VIVE"
+    assert c.avisos == [aviso]
+    assert aviso in caplog.text
+    with TestClient(crear_app(c)) as api:
+        assert api.get("/salud").json()["avisos_config"] == [aviso]
+        orden = crear_orden(api)
+        pref = api.app.state.simulador.preferencias[orden["preferencia_id"]]
+    assert pref["statement_descriptor"] == "GLICINAS VIVE"
 
 
-def test_nombre_tienda_largo_desde_entorno(monkeypatch):
-    monkeypatch.setenv("NOMBRE_TIENDA", "Almacen de Don Jose")
-    with pytest.raises(ErrorConfiguracion, match=r"NOMBRE_TIENDA=Almacen de Do$"):
+def test_nombre_tienda_largo_va_completo_en_el_aviso(tmp_path):
+    recibidos = []
+    c = cfg(tmp_path, nombre_tienda="GLICINAS VIVERO", aviso_webhook_url="https://hooks.ejemplo.com/x")
+    av = Avisador(c, transporte_http=httpx.MockTransport(
+        lambda r: recibidos.append(json.loads(r.content)) or httpx.Response(204)))
+    av.pago_aprobado(ORDEN)
+    assert "Pago aprobado en GLICINAS VIVERO" in recibidos[0]["texto"]
+
+
+def test_descriptor_tarjeta_manda_en_el_resumen(tmp_path):
+    c = cfg(tmp_path, nombre_tienda="GLICINAS VIVERO", descriptor_tarjeta="GLICINAS")
+    assert c.statement_descriptor == "GLICINAS" and c.avisos == []
+    with TestClient(crear_app(c)) as api:
+        assert "avisos_config" not in api.get("/salud").json()
+        orden = crear_orden(api)
+        assert api.app.state.simulador.preferencias[orden["preferencia_id"]]["statement_descriptor"] == "GLICINAS"
+
+
+def test_descriptor_tarjeta_desde_entorno(monkeypatch):
+    monkeypatch.setenv("NOMBRE_TIENDA", "GLICINAS VIVERO")
+    monkeypatch.setenv("DESCRIPTOR_TARJETA", " VIVERO GLIC ")
+    c = Config.desde_entorno(cargar_dotenv=False)
+    assert c.nombre_tienda == "GLICINAS VIVERO" and c.statement_descriptor == "VIVERO GLIC"
+
+
+def test_descriptor_tarjeta_largo_dice_el_valor_exacto(monkeypatch):
+    monkeypatch.setenv("DESCRIPTOR_TARJETA", "Ferreteria San Martin")
+    with pytest.raises(ErrorConfiguracion, match=r"Arreglo: poné DESCRIPTOR_TARJETA=Ferreteria Sa$"):
         Config.desde_entorno(cargar_dotenv=False)
 
 
-def test_nombre_tienda_de_13_se_acepta_y_va_entero_al_descriptor():
-    assert Config(nombre_tienda="Kiosco Lucia1").completar().nombre_tienda == "Kiosco Lucia1"
+def test_nombre_corto_sin_avisos(tmp_path):
+    c = cfg(tmp_path, nombre_tienda="Kiosco Lucia1")
+    assert c.statement_descriptor == "Kiosco Lucia1" and c.avisos == []
 
 
 @pytest.mark.parametrize("escrito,sugerida", [
